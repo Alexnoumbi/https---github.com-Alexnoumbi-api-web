@@ -1,0 +1,150 @@
+import React, { useState, useEffect } from 'react';
+import {
+  Box,
+  Grid,
+  Paper,
+  Typography,
+  Button,
+  Chip,
+  IconButton,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  CircularProgress
+} from '@mui/material';
+import CloudUploadIcon from '@mui/icons-material/CloudUpload';
+import VisibilityIcon from '@mui/icons-material/Visibility';
+import { useDropzone } from 'react-dropzone';
+
+interface Document {
+  id: string;
+  type: string;
+  required: boolean;
+  dueDate: string;
+  status: 'RECEIVED' | 'WAITING' | 'EXPIRED' | 'UPDATE_REQUIRED';
+  files: Array<{ name: string; url: string }>;
+  uploadedAt?: string;
+  validatedBy?: string;
+}
+
+const statusColors = {
+  RECEIVED: 'success',
+  WAITING: 'warning',
+  EXPIRED: 'error',
+  UPDATE_REQUIRED: 'error'
+};
+
+const statusLabels = {
+  RECEIVED: 'Reçu',
+  WAITING: 'En attente',
+  EXPIRED: 'Expiré',
+  UPDATE_REQUIRED: 'Mise à jour requise'
+};
+
+const DocumentsGallery: React.FC = () => {
+  const [documents, setDocuments] = useState<Document[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedDoc, setSelectedDoc] = useState<Document | null>(null);
+  const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
+
+  const { getRootProps, getInputProps, isDragActive } = useDropzone({
+    onDrop: (acceptedFiles) => {
+      // Handle file upload
+      console.log(acceptedFiles);
+    }
+  });
+
+  useEffect(() => {
+    // Fetch documents
+    // TODO: Implement API call
+    setLoading(false);
+  }, []);
+
+  if (loading) {
+    return <CircularProgress />;
+  }
+
+  return (
+    <Box sx={{ p: 3 }}>
+      <Grid container spacing={3}>
+        {documents.map((doc) => (
+          <Grid item xs={12} sm={6} md={4} key={doc.id}>
+            <Paper sx={{ p: 2 }}>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2 }}>
+                <Typography variant="h6">{doc.type}</Typography>
+                <Chip
+                  label={statusLabels[doc.status]}
+                  color={statusColors[doc.status] as any}
+                  size="small"
+                />
+              </Box>
+
+              <Box sx={{ display: 'flex', gap: 1, mt: 2 }}>
+                <Button
+                  variant="contained"
+                  startIcon={<CloudUploadIcon />}
+                  onClick={() => {
+                    setSelectedDoc(doc);
+                    setUploadDialogOpen(true);
+                  }}
+                >
+                  Upload
+                </Button>
+                {doc.files.length > 0 && (
+                  <IconButton
+                    onClick={() => {/* Handle view */}}
+                  >
+                    <VisibilityIcon />
+                  </IconButton>
+                )}
+              </Box>
+
+              {doc.dueDate && (
+                <Typography variant="caption" display="block" sx={{ mt: 1 }}>
+                  Date limite: {new Date(doc.dueDate).toLocaleDateString()}
+                </Typography>
+              )}
+            </Paper>
+          </Grid>
+        ))}
+      </Grid>
+
+      <Dialog
+        open={uploadDialogOpen}
+        onClose={() => setUploadDialogOpen(false)}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle>
+          Upload Document: {selectedDoc?.type}
+        </DialogTitle>
+        <DialogContent>
+          <Box
+            {...getRootProps()}
+            sx={{
+              border: '2px dashed #ccc',
+              borderRadius: 2,
+              p: 3,
+              textAlign: 'center',
+              cursor: 'pointer',
+              '&:hover': {
+                borderColor: 'primary.main'
+              }
+            }}
+          >
+            <input {...getInputProps()} />
+            {isDragActive ? (
+              <Typography>Déposez les fichiers ici...</Typography>
+            ) : (
+              <Typography>
+                Glissez-déposez des fichiers ici, ou cliquez pour sélectionner
+              </Typography>
+            )}
+          </Box>
+        </DialogContent>
+      </Dialog>
+    </Box>
+  );
+};
+
+export default DocumentsGallery;
