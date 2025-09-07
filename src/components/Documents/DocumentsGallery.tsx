@@ -47,6 +47,23 @@ const DocumentsGallery: React.FC = () => {
   const [selectedDoc, setSelectedDoc] = useState<Document | null>(null);
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
 
+  useEffect(() => {
+    const loadDocuments = async () => {
+      try {
+        // TODO: Replace with actual API call
+        const response = await fetch('/api/documents');
+        const data = await response.json();
+        setDocuments(data);
+      } catch (error) {
+        console.error('Error loading documents:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadDocuments();
+  }, []);
+
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop: (acceptedFiles) => {
       // Handle file upload
@@ -54,21 +71,15 @@ const DocumentsGallery: React.FC = () => {
     }
   });
 
-  useEffect(() => {
-    // Fetch documents
-    // TODO: Implement API call
-    setLoading(false);
-  }, []);
-
   if (loading) {
     return <CircularProgress />;
   }
 
   return (
     <Box sx={{ p: 3 }}>
-      <Grid container spacing={3}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: '1fr 1fr 1fr' }, gap: 3 }}>
         {documents.map((doc) => (
-          <Grid item xs={12} sm={6} md={4} key={doc.id}>
+          <Box key={doc.id}>
             <Paper sx={{ p: 2 }}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2 }}>
                 <Typography variant="h6">{doc.type}</Typography>
@@ -105,9 +116,9 @@ const DocumentsGallery: React.FC = () => {
                 </Typography>
               )}
             </Paper>
-          </Grid>
+          </Box>
         ))}
-      </Grid>
+      </Box>
 
       <Dialog
         open={uploadDialogOpen}

@@ -2,7 +2,6 @@ import React from 'react';
 import {
   Box,
   Typography,
-  Grid,
   LinearProgress,
   List,
   ListItem,
@@ -50,11 +49,9 @@ const StorageStatus: React.FC<StorageStatusProps> = ({ storageStats, backupStatu
       {/* Stockage */}
       {storageStats && (
         <Box mb={4}>
-          <Grid container spacing={2} alignItems="center">
-            <Grid item>
-              <StorageIcon color="primary" sx={{ fontSize: 40 }} />
-            </Grid>
-            <Grid item xs>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            <StorageIcon color="primary" sx={{ fontSize: 40 }} />
+            <Box sx={{ flex: 1 }}>
               <Typography variant="subtitle2" gutterBottom>
                 Espace de stockage utilisé
               </Typography>
@@ -68,8 +65,8 @@ const StorageStatus: React.FC<StorageStatusProps> = ({ storageStats, backupStatu
                   sx={{ height: 8, borderRadius: 4 }}
                 />
               </Tooltip>
-            </Grid>
-          </Grid>
+            </Box>
+          </Box>
         </Box>
       )}
 

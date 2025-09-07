@@ -1,7 +1,10 @@
 import axios from 'axios';
 
+const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
+
 const axiosInstance = axios.create({
-  baseURL: process.env.REACT_APP_API_URL,
+  baseURL: API_URL,
+  timeout: 10000, // 10 secondes timeout
 });
 
 axiosInstance.interceptors.request.use((config) => {
@@ -10,6 +13,9 @@ axiosInstance.interceptors.request.use((config) => {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
+}, (error) => {
+  console.error('Request error:', error);
+  return Promise.reject(error);
 });
 
 axiosInstance.interceptors.response.use(
@@ -19,6 +25,7 @@ axiosInstance.interceptors.response.use(
       localStorage.removeItem('token');
       window.location.href = '/login';
     }
+    console.error('Response error:', error);
     return Promise.reject(error);
   }
 );

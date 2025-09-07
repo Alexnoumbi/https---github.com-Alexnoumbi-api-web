@@ -1,146 +1,226 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import {
-  Container,
-  Typography,
-  TextField,
-  Button,
   Box,
-  Link,
+  Button,
+  TextField,
+  Typography,
+  Container,
   Paper,
+  Alert,
+  CircularProgress,
   FormControl,
   InputLabel,
   Select,
   MenuItem
 } from '@mui/material';
 import { register } from '../../services/authService';
+import { useAuth } from '../../hooks/useAuth';
 
-const Register: React.FC = () => {
+const Register = () => {
   const navigate = useNavigate();
+  const { setUser } = useAuth();
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
     nom: '',
     prenom: '',
     email: '',
     password: '',
-    telephone: '',
-    typeCompte: 'entreprise'
+    confirmPassword: '',
+    typeCompte: 'entreprise' as 'admin' | 'entreprise',
+    telephone: ''
   });
-  const [error, setError] = useState('');
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | { name?: string; value: unknown }>) => {
-    const { name, value } = e.target;
+  const handleChange = (field: string, value: string) => {
     setFormData(prev => ({
       ...prev,
-      [name as string]: value
+      [field]: value
     }));
   };
 
-  const handleSelectChange = (event: any) => {
-    const { name, value } = event.target;
-    setFormData(prev => ({
-      ...prev,
-      [name]: value
-    }));
-  };
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setError('');
+    setLoading(true);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+    // Validation
+    if (formData.password !== formData.confirmPassword) {
+      setError('Les mots de passe ne correspondent pas');
+      setLoading(false);
+      return;
+    }
+
+    if (formData.password.length < 6) {
+      setError('Le mot de passe doit contenir au moins 6 caractères');
+      setLoading(false);
+      return;
+    }
+
     try {
-      const response = await register(formData);
-      if (response.token) {
-        // Redirection selon le type de compte
-        if (formData.typeCompte === 'admin') {
-          navigate('/admin/dashboard');
-        } else {
-          navigate('/enterprise/dashboard');
-        }
+      const response = await register({
+        nom: formData.nom,
+        prenom: formData.prenom,
+        email: formData.email,
+        password: formData.password,
+        typeCompte: formData.typeCompte,
+        telephone: formData.telephone
+      });
+
+      setUser(response.user);
+
+      // Redirection selon le type de compte
+      if (response.user.typeCompte === 'admin') {
+        navigate('/admin/dashboard');
+      } else {
+        navigate('/enterprise/dashboard');
       }
     } catch (err: any) {
-      console.error('Erreur inscription:', err);
-      setError(err.response?.data?.message || 'Une erreur est survenue lors de l\'inscription');
+      setError(err.response?.data?.message || 'Erreur lors de l\'inscription');
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <Container component="main" maxWidth="xs">
-      <Paper elevation={6} sx={{ p: 4, mt: 8 }}>
-        <Typography component="h1" variant="h5" align="center" gutterBottom>
-          Inscription
-        </Typography>
-        <Box component="form" onSubmit={handleSubmit} sx={{ mt: 3 }}>
-          <TextField
-            margin="normal"
-            required
-            fullWidth
-            name="nom"
-            label="Nom"
-            value={formData.nom}
-            onChange={handleChange}
-          />
-          <TextField
-            margin="normal"
-            required
-            fullWidth
-            name="prenom"
-            label="Prénom"
-            value={formData.prenom}
-            onChange={handleChange}
-          />
-          <TextField
-            margin="normal"
-            required
-            fullWidth
-            name="email"
-            label="Email"
-            type="email"
-            value={formData.email}
-            onChange={handleChange}
-          />
-          <TextField
-            margin="normal"
-            required
-            fullWidth
-            name="password"
-            label="Mot de passe"
-            type="password"
-            value={formData.password}
-            onChange={handleChange}
-          />
-          <FormControl fullWidth margin="normal">
-            <InputLabel>Type de compte</InputLabel>
-            <Select
-              name="typeCompte"
-              value={formData.typeCompte}
-              label="Type de compte"
-              onChange={handleSelectChange}
-            >
-              <MenuItem value="entreprise">Entreprise</MenuItem>
-              <MenuItem value="admin">Admin</MenuItem>
-            </Select>
-          </FormControl>
+    <Container component="main" maxWidth="sm">
+      <Box
+        sx={{
+          marginTop: 8,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+        }}
+      >
+        <Paper
+          elevation={3}
+          sx={{
+            padding: 4,
+            width: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+          }}
+        >
+          <Typography component="h1" variant="h5" sx={{ mb: 3 }}>
+            Créer un compte
+          </Typography>
 
           {error && (
-            <Typography color="error" align="center" sx={{ mt: 2 }}>
+            <Alert severity="error" sx={{ width: '100%', mb: 2 }}>
               {error}
-            </Typography>
+            </Alert>
           )}
 
-          <Button
-            type="submit"
-            fullWidth
-            variant="contained"
-            sx={{ mt: 3, mb: 2 }}
-          >
-            S'inscrire
-          </Button>
+          <Box component="form" onSubmit={handleSubmit} sx={{ mt: 1, width: '100%' }}>
+            <FormControl fullWidth margin="normal" required>
+              <InputLabel id="type-compte-label">Type de compte</InputLabel>
+              <Select
+                labelId="type-compte-label"
+                id="typeCompte"
+                value={formData.typeCompte}
+                label="Type de compte"
+                onChange={(e) => handleChange('typeCompte', e.target.value)}
+              >
+                <MenuItem value="entreprise">Entreprise</MenuItem>
+                <MenuItem value="admin">Administrateur</MenuItem>
+              </Select>
+            </FormControl>
 
-          <Box textAlign="center">
-            <Link href="/login" variant="body2">
-              Déjà un compte? Connexion
-            </Link>
+            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2, mt: 2 }}>
+              <TextField
+                autoComplete="given-name"
+                name="prenom"
+                required
+                fullWidth
+                id="prenom"
+                label="Prénom"
+                autoFocus
+                value={formData.prenom}
+                onChange={(e) => handleChange('prenom', e.target.value)}
+              />
+              <TextField
+                required
+                fullWidth
+                id="nom"
+                label="Nom"
+                name="nom"
+                autoComplete="family-name"
+                value={formData.nom}
+                onChange={(e) => handleChange('nom', e.target.value)}
+              />
+            </Box>
+
+            <TextField
+              margin="normal"
+              required
+              fullWidth
+              id="email"
+              label="Adresse email"
+              name="email"
+              autoComplete="email"
+              value={formData.email}
+              onChange={(e) => handleChange('email', e.target.value)}
+            />
+
+            <TextField
+              margin="normal"
+              fullWidth
+              id="telephone"
+              label="Téléphone"
+              name="telephone"
+              autoComplete="tel"
+              value={formData.telephone}
+              onChange={(e) => handleChange('telephone', e.target.value)}
+            />
+
+            <TextField
+              margin="normal"
+              required
+              fullWidth
+              name="password"
+              label="Mot de passe"
+              type="password"
+              id="password"
+              autoComplete="new-password"
+              value={formData.password}
+              onChange={(e) => handleChange('password', e.target.value)}
+            />
+
+            <TextField
+              margin="normal"
+              required
+              fullWidth
+              name="confirmPassword"
+              label="Confirmer le mot de passe"
+              type="password"
+              id="confirmPassword"
+              value={formData.confirmPassword}
+              onChange={(e) => handleChange('confirmPassword', e.target.value)}
+            />
+
+            <Button
+              type="submit"
+              fullWidth
+              variant="contained"
+              sx={{ mt: 3, mb: 2 }}
+              disabled={loading}
+            >
+              {loading ? <CircularProgress size={24} /> : 'Créer le compte'}
+            </Button>
+
+            <Button
+              component={Link}
+              to="/login"
+              fullWidth
+              variant="outlined"
+              sx={{ mt: 1 }}
+            >
+              Déjà un compte ? Se connecter
+            </Button>
           </Box>
-        </Box>
-      </Paper>
+        </Paper>
+      </Box>
     </Container>
   );
 };

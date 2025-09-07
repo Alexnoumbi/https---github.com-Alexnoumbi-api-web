@@ -1,217 +1,364 @@
 import React, { useEffect, useState } from 'react';
-import { useSelector } from 'react-redux';
-import { RootState } from '../store/store';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import entrepriseService from '../services/entrepriseService';
 import {
   Box,
-  Paper,
   Typography,
-  TextField,
-  Button,
-  MenuItem,
   CircularProgress,
   Alert,
-  Snackbar
+  Button,
+  Chip,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  Avatar,
+  Divider
 } from '@mui/material';
-
-const regions = [
-  'Adamaoua', 'Centre', 'Est', 'Extrême-Nord', 'Littoral',
-  'Nord', 'Nord-Ouest', 'Ouest', 'Sud', 'Sud-Ouest'
-];
-const secteurs = ['Primaire', 'Secondaire', 'Tertiaire'];
+import {
+  Business,
+  Edit,
+  LocationOn,
+  Phone,
+  Email,
+  Web,
+  Description,
+  People,
+  Assessment,
+  TrendingUp,
+  CheckCircle,
+  Warning,
+  Refresh,
+  Settings
+} from '@mui/icons-material';
+import { getEntrepriseDetails, updateEntreprise, Entreprise } from '../../services/entrepriseService';
+import ArgonPageHeader from '../../components/Argon/ArgonPageHeader';
+import ArgonCard from '../../components/Argon/ArgonCard';
+import ArgonForm from '../../components/Argon/ArgonForm';
+import ArgonChartWidget from '../../components/Argon/ArgonChartWidget';
 
 const MonEntreprise: React.FC = () => {
-  const auth = useSelector((state: RootState) => state.auth);
-  const entrepriseId = auth.user?.entrepriseId as string | undefined;
-  const queryClient = useQueryClient();
-
-  const { data, isLoading } = useQuery({
-    queryKey: ['mon-entreprise', entrepriseId],
-    queryFn: async () => {
-      if (!entrepriseId) throw new Error('Aucune entreprise associée.');
-      const res = await entrepriseService.getById(entrepriseId);
-      return res.data || res;
-    },
-    enabled: !!entrepriseId
-  });
-
-  const [formValues, setFormValues] = useState<Record<string, any>>({
-    nomEntreprise: '',
-    raisonSociale: '',
-    region: '',
-    ville: '',
-    dateCreation: '',
-    secteurActivite: '',
-    telephone: '',
-    email: '',
-    siteWeb: '',
-    adresse_rue: '',
-    adresse_ville: '',
-    adresse_codePostal: '',
-    adresse_pays: 'Cameroun',
-    description: ''
-  });
-
-  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
-  const [snack, setSnack] = useState<{ open: boolean; severity: 'success' | 'error' | 'info'; message: string }>({ open: false, severity: 'info', message: '' });
+  const [entreprise, setEntreprise] = useState<Entreprise | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [openEditDialog, setOpenEditDialog] = useState(false);
 
   useEffect(() => {
-    if (!data) return;
-    const entreprise = (data.entreprise || data) as any;
-    const ident = entreprise?.identification || {};
-    const contact = entreprise?.contact || {};
+    fetchEntrepriseDetails();
+  }, []);
 
-    setFormValues({
-      nomEntreprise: ident.nomEntreprise || '',
-      raisonSociale: ident.raisonSociale || '',
-      region: ident.region || '',
-      ville: ident.ville || '',
-      dateCreation: ident.dateCreation ? new Date(ident.dateCreation).toISOString().split('T')[0] : '',
-      secteurActivite: ident.secteurActivite || '',
-
-      telephone: contact.telephone || '',
-      email: contact.email || '',
-      siteWeb: contact.siteWeb || '',
-      adresse_rue: contact.adresse?.rue || '',
-      adresse_ville: contact.adresse?.ville || '',
-      adresse_codePostal: contact.adresse?.codePostal || '',
-      adresse_pays: contact.adresse?.pays || 'Cameroun',
-
-      description: entreprise.description || ''
-    });
-  }, [data]);
-
-  const validate = (): boolean => {
-    const e: Record<string, string | undefined> = {};
-    if (!formValues.nomEntreprise || String(formValues.nomEntreprise).trim().length < 2) e.nomEntreprise = 'Nom requis (>=2)';
-    if (!formValues.region) e.region = 'Région requise';
-    if (!formValues.ville || String(formValues.ville).trim().length < 2) e.ville = 'Ville requise (>=2)';
-
-    if (formValues.email) {
-      const re = /^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,})+$/;
-      if (!re.test(String(formValues.email))) e.email = 'Email invalide';
+  const fetchEntrepriseDetails = async () => {
+    try {
+      setLoading(true);
+      const data = await getEntrepriseDetails();
+      setEntreprise(data);
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Erreur lors du chargement des détails de l\'entreprise');
+    } finally {
+      setLoading(false);
     }
-
-    if (formValues.telephone) {
-      const pre = /^[0-9+\-\s()]+$/;
-      if (!pre.test(String(formValues.telephone))) e.telephone = 'Téléphone invalide';
-    }
-
-    setErrors(e);
-    return Object.keys(e).length === 0;
   };
 
-  const updateMutation = useMutation({
-    mutationFn: async (payload: any) => {
-      if (!entrepriseId) throw new Error('Aucune entreprise associée.');
-      return entrepriseService.update(entrepriseId, payload);
+  const handleUpdateEntreprise = async (formData: any) => {
+    try {
+      await updateEntreprise(entreprise?.id || '', formData);
+      await fetchEntrepriseDetails();
+      setOpenEditDialog(false);
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Erreur lors de la mise à jour');
+    }
+  };
+
+  const breadcrumbs = [
+    { label: 'Entreprise', href: '/enterprise' },
+    { label: 'Mon Entreprise' }
+  ];
+
+  const headerActions = [
+    {
+      label: 'Modifier',
+      icon: <Edit />,
+      onClick: () => setOpenEditDialog(true),
+      variant: 'contained' as const,
+      color: 'primary' as const
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['mon-entreprise', entrepriseId] });
-      setSnack({ open: true, severity: 'success', message: "Entreprise mise à jour avec succès" });
-    },
-    onError: (err: any) => {
-      setSnack({ open: true, severity: 'error', message: err?.response?.data?.message || err.message || 'Erreur lors de la mise à jour' });
+    {
+      label: 'Actualiser',
+      icon: <Refresh />,
+      onClick: fetchEntrepriseDetails,
+      variant: 'outlined' as const,
+      color: 'primary' as const
     }
-  });
+  ];
 
-  const handleChange = (name: string, value: any) => {
-    setFormValues(v => ({ ...v, [name]: value }));
-    setErrors(e => ({ ...e, [name]: undefined }));
-  };
+  const formFields = [
+    { name: 'name', label: 'Nom de l\'entreprise', required: true, xs: 12, md: 6 },
+    { name: 'address', label: 'Adresse', type: 'textarea' as const, xs: 12, md: 6 },
+    { name: 'phone', label: 'Téléphone', type: 'text' as const, xs: 12, md: 6 },
+    { name: 'email', label: 'Email', type: 'email' as const, xs: 12, md: 6 },
+    { name: 'website', label: 'Site web', type: 'text' as const, xs: 12, md: 6 },
+    { name: 'sector', label: 'Secteur d\'activité', type: 'text' as const, xs: 12, md: 6 },
+    { name: 'description', label: 'Description', type: 'textarea' as const, xs: 12 },
+  ];
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!validate()) return setSnack({ open: true, severity: 'error', message: 'Corrigez les erreurs du formulaire.' });
+  // Données pour les graphiques
+  const performanceData = [
+    { label: 'Jan', value: 85, color: '#4caf50' },
+    { label: 'Fév', value: 92, color: '#2196f3' },
+    { label: 'Mar', value: 78, color: '#ff9800' },
+    { label: 'Avr', value: 95, color: '#9c27b0' },
+    { label: 'Mai', value: 88, color: '#f44336' },
+    { label: 'Jun', value: 91, color: '#00bcd4' }
+  ];
 
-    const payload = {
-      identification: {
-        nomEntreprise: formValues.nomEntreprise,
-        raisonSociale: formValues.raisonSociale,
-        region: formValues.region,
-        ville: formValues.ville,
-        dateCreation: formValues.dateCreation,
-        secteurActivite: formValues.secteurActivite
-      },
-      contact: {
-        telephone: formValues.telephone || undefined,
-        email: formValues.email || undefined,
-        siteWeb: formValues.siteWeb || undefined,
-        adresse: {
-          rue: formValues.adresse_rue || undefined,
-          ville: formValues.adresse_ville || undefined,
-          codePostal: formValues.adresse_codePostal || undefined,
-          pays: formValues.adresse_pays || undefined
-        }
-      },
-      description: formValues.description || undefined
-    };
+  const complianceData = [
+    { label: 'Conforme', value: 75, color: '#4caf50' },
+    { label: 'En cours', value: 20, color: '#ff9800' },
+    { label: 'Non conforme', value: 5, color: '#f44336' }
+  ];
 
-    updateMutation.mutate(payload);
-  };
+  // Statistiques de l'entreprise
+  const entrepriseStats = [
+    {
+      title: 'Score Global',
+      value: `${entreprise?.scoreGlobal || 0}/100`,
+      icon: <Assessment />,
+      color: (entreprise?.scoreGlobal && entreprise.scoreGlobal >= 80 ? 'success' : 
+            entreprise?.scoreGlobal && entreprise.scoreGlobal >= 60 ? 'warning' : 'error') as 'success' | 'warning' | 'error',
+      change: '+5%'
+    },
+    {
+      title: 'Documents Validés',
+      value: `${entreprise?.documentsSoumis || 0}/${entreprise?.documentsRequis || 0}`,
+      icon: <CheckCircle />,
+      color: 'primary' as const,
+      change: '+2'
+    },
+    {
+      title: 'Visites Terminées',
+      value: entreprise?.visitesTerminees || 0,
+      icon: <People />,
+      color: 'success' as const,
+      change: '+1'
+    },
+    {
+      title: 'KPI Validés',
+      value: `${entreprise?.kpiValides || 0}/${entreprise?.totalKpis || 0}`,
+      icon: <TrendingUp />,
+      color: 'info' as const,
+      change: '+3'
+    }
+  ];
 
-  if (!entrepriseId) {
+  if (error) {
     return (
-      <Box sx={{ p: 3 }}>
-        <Paper sx={{ p: 3 }}>
-          <Alert severity="info">Aucun compte entreprise associé à votre profil.</Alert>
-        </Paper>
+      <Box>
+        <ArgonPageHeader
+          title="Mon Entreprise"
+          subtitle="Gestion de votre profil entreprise"
+          breadcrumbs={breadcrumbs}
+          actions={headerActions}
+        />
+        <Alert severity="error">{error}</Alert>
       </Box>
     );
   }
 
   return (
-    <Box sx={{ p: 3 }}>
-      <Paper sx={{ p: 3 }}>
-        <Typography variant="h5" gutterBottom>Mon entreprise</Typography>
+    <Box>
+      <ArgonPageHeader
+        title="Mon Entreprise"
+        subtitle="Gestion de votre profil entreprise"
+        breadcrumbs={breadcrumbs}
+        actions={headerActions}
+        onRefresh={fetchEntrepriseDetails}
+        loading={loading}
+      />
 
-        {isLoading ? (
-          <CircularProgress />
-        ) : (
-          <Box component="form" onSubmit={handleSubmit} noValidate>
-            <Typography variant="h6" sx={{ mt: 1 }}>Identification</Typography>
-            <TextField label="Nom de l'entreprise" name="nomEntreprise" value={formValues.nomEntreprise} onChange={e => handleChange('nomEntreprise', e.target.value)} error={!!errors.nomEntreprise} helperText={errors.nomEntreprise} fullWidth margin="normal" />
-            <TextField label="Raison sociale" name="raisonSociale" value={formValues.raisonSociale} onChange={e => handleChange('raisonSociale', e.target.value)} fullWidth margin="normal" />
+      {/* Statistiques de l'entreprise */}
+      <Box sx={{ 
+        display: 'grid', 
+        gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' }, 
+        gap: 3, 
+        mb: 4 
+      }}>
+        {entrepriseStats.map((stat, index) => (
+          <ArgonCard
+            key={index}
+            title={stat.title}
+            value={stat.value}
+            icon={stat.icon}
+            color={stat.color}
+            change={stat.change}
+            loading={loading}
+          />
+        ))}
+      </Box>
 
-            <TextField select label="Région" name="region" value={formValues.region} onChange={e => handleChange('region', e.target.value)} fullWidth margin="normal">
-              {regions.map(r => <MenuItem key={r} value={r}>{r}</MenuItem>)}
-            </TextField>
-
-            <TextField label="Ville" name="ville" value={formValues.ville} onChange={e => handleChange('ville', e.target.value)} error={!!errors.ville} helperText={errors.ville} fullWidth margin="normal" />
-            <TextField label="Date de création" name="dateCreation" type="date" value={formValues.dateCreation} onChange={e => handleChange('dateCreation', e.target.value)} fullWidth margin="normal" InputLabelProps={{ shrink: true }} />
-
-            <TextField select label="Secteur d'activité" name="secteurActivite" value={formValues.secteurActivite} onChange={e => handleChange('secteurActivite', e.target.value)} fullWidth margin="normal">
-              {secteurs.map(s => <MenuItem key={s} value={s}>{s}</MenuItem>)}
-            </TextField>
-
-            <Typography variant="h6" sx={{ mt: 2 }}>Contact</Typography>
-            <TextField label="Téléphone" name="telephone" value={formValues.telephone} onChange={e => handleChange('telephone', e.target.value)} error={!!errors.telephone} helperText={errors.telephone} fullWidth margin="normal" />
-            <TextField label="Email" name="email" value={formValues.email} onChange={e => handleChange('email', e.target.value)} error={!!errors.email} helperText={errors.email} fullWidth margin="normal" />
-            <TextField label="Site web" name="siteWeb" value={formValues.siteWeb} onChange={e => handleChange('siteWeb', e.target.value)} fullWidth margin="normal" />
-
-            <Typography variant="h6" sx={{ mt: 2 }}>Adresse</Typography>
-            <TextField label="Rue" name="adresse_rue" value={formValues.adresse_rue} onChange={e => handleChange('adresse_rue', e.target.value)} fullWidth margin="normal" />
-            <TextField label="Ville" name="adresse_ville" value={formValues.adresse_ville} onChange={e => handleChange('adresse_ville', e.target.value)} fullWidth margin="normal" />
-            <TextField label="Code postal" name="adresse_codePostal" value={formValues.adresse_codePostal} onChange={e => handleChange('adresse_codePostal', e.target.value)} fullWidth margin="normal" />
-            <TextField label="Pays" name="adresse_pays" value={formValues.adresse_pays} onChange={e => handleChange('adresse_pays', e.target.value)} fullWidth margin="normal" />
-
-            <TextField label="Description" name="description" value={formValues.description} onChange={e => handleChange('description', e.target.value)} fullWidth margin="normal" multiline rows={4} />
-
+      {/* Informations générales et graphiques */}
+      <Box sx={{ 
+        display: 'grid', 
+        gridTemplateColumns: { xs: '1fr', md: '2fr 1fr' }, 
+        gap: 3, 
+        mb: 4 
+      }}>
+        <ArgonCard
+          title="Informations Générales"
+          value=""
+          icon={<Business />}
+          color="primary"
+        >
+          {loading ? (
+            <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
+              <CircularProgress />
+            </Box>
+          ) : entreprise ? (
             <Box sx={{ mt: 2 }}>
-              <Button type="submit" variant="contained" disabled={updateMutation.status === 'loading'}>
-                {updateMutation.status === 'loading' ? <CircularProgress size={20} color="inherit" /> : 'Enregistrer'}
-              </Button>
+              <Box sx={{ display: 'flex', alignItems: 'center', mb: 3 }}>
+                <Avatar
+                  sx={{ 
+                    width: 64, 
+                    height: 64, 
+                    mr: 2,
+                    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                    fontSize: '1.5rem',
+                    fontWeight: 700
+                  }}
+                >
+                  {entreprise.name?.charAt(0)}
+                </Avatar>
+                <Box>
+                  <Typography variant="h5" sx={{ fontWeight: 600, mb: 0.5 }}>
+                    {entreprise.name}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    {entreprise.sector || 'Secteur non défini'}
+                  </Typography>
+                </Box>
+              </Box>
+
+              <Divider sx={{ my: 2 }} />
+
+              <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
+                  <LocationOn sx={{ mr: 1, color: 'text.secondary' }} />
+                  <Typography variant="body2" color="text.secondary">
+                    {entreprise.address || 'Adresse non renseignée'}
+                  </Typography>
+                </Box>
+                <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
+                  <Phone sx={{ mr: 1, color: 'text.secondary' }} />
+                  <Typography variant="body2" color="text.secondary">
+                    {entreprise.phone || 'Téléphone non renseigné'}
+                  </Typography>
+                </Box>
+                <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
+                  <Email sx={{ mr: 1, color: 'text.secondary' }} />
+                  <Typography variant="body2" color="text.secondary">
+                    {entreprise.email || 'Email non renseigné'}
+                  </Typography>
+                </Box>
+                <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
+                  <Web sx={{ mr: 1, color: 'text.secondary' }} />
+                  <Typography variant="body2" color="text.secondary">
+                    {entreprise.website || 'Site web non renseigné'}
+                  </Typography>
+                </Box>
+              </Box>
+
+              {entreprise.description && (
+                <Box sx={{ mt: 2 }}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 1 }}>
+                    Description
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    {entreprise.description}
+                  </Typography>
+                </Box>
+              )}
+            </Box>
+          ) : (
+            <Typography color="text.secondary">Aucune donnée disponible</Typography>
+          )}
+        </ArgonCard>
+
+        <ArgonCard
+          title="Statut de Conformité"
+          value=""
+          icon={<CheckCircle />}
+          color="success"
+        >
+          <Box sx={{ mt: 2 }}>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2 }}>
+              <Typography variant="body2" color="text.secondary">
+                Score Global
+              </Typography>
+              <Typography variant="h6" sx={{ fontWeight: 600, color: 'success.main' }}>
+                {entreprise?.scoreGlobal || 0}/100
+              </Typography>
+            </Box>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2 }}>
+              <Typography variant="body2" color="text.secondary">
+                Documents
+              </Typography>
+              <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                {entreprise?.documentsSoumis || 0}/{entreprise?.documentsRequis || 0}
+              </Typography>
+            </Box>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2 }}>
+              <Typography variant="body2" color="text.secondary">
+                Visites
+              </Typography>
+              <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                {entreprise?.visitesTerminees || 0} terminées
+              </Typography>
+            </Box>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2 }}>
+              <Typography variant="body2" color="text.secondary">
+                KPI
+              </Typography>
+              <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                {entreprise?.kpiValides || 0}/{entreprise?.totalKpis || 0} validés
+              </Typography>
             </Box>
           </Box>
-        )}
+        </ArgonCard>
+      </Box>
 
-        <Snackbar open={snack.open} autoHideDuration={5000} onClose={() => setSnack(s => ({ ...s, open: false }))}>
-          <Alert onClose={() => setSnack(s => ({ ...s, open: false }))} severity={snack.severity} sx={{ width: '100%' }}>
-            {snack.message}
-          </Alert>
-        </Snackbar>
-      </Paper>
+      {/* Graphiques de performance */}
+      <Box sx={{ 
+        display: 'grid', 
+        gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, 
+        gap: 3, 
+        mb: 4 
+      }}>
+        <ArgonChartWidget
+          title="Performance Mensuelle"
+          data={performanceData}
+          type="bar"
+          height={300}
+        />
+        
+        <ArgonChartWidget
+          title="État de Conformité"
+          data={complianceData}
+          type="pie"
+          height={300}
+        />
+      </Box>
+
+      {/* Dialog de modification */}
+      <Dialog open={openEditDialog} onClose={() => setOpenEditDialog(false)} maxWidth="md" fullWidth>
+        <DialogTitle>Modifier les informations de l'entreprise</DialogTitle>
+        <DialogContent>
+          <ArgonForm
+            title=""
+            fields={formFields}
+            onSubmit={handleUpdateEntreprise}
+            onCancel={() => setOpenEditDialog(false)}
+            initialData={entreprise || {}}
+            submitLabel="Mettre à jour"
+          />
+        </DialogContent>
+      </Dialog>
     </Box>
   );
 };

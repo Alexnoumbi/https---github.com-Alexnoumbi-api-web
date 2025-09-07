@@ -1,16 +1,3 @@
-            variant="contained"
-            onClick={handleGenerateReport}
-            disabled={loading}
-          >
-            {loading ? 'Génération...' : 'Générer le rapport'}
-          </Button>
-        </Box>
-      </CardContent>
-    </Card>
-  );
-};
-
-export default ReportGenerator;
 import React, { useState, useEffect } from 'react';
 import {
   Box,
@@ -18,11 +5,9 @@ import {
   Card,
   CardContent,
   FormControl,
-  Grid,
   InputLabel,
   MenuItem,
   Select,
-  TextField,
   Typography,
   Alert,
 } from '@mui/material';
@@ -32,15 +17,15 @@ import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import reportService from '../../../services/reportService';
 import { fr } from 'date-fns/locale';
 
-const ReportGenerator = () => {
-  const [reportTypes, setReportTypes] = useState([]);
-  const [selectedType, setSelectedType] = useState('');
-  const [format, setFormat] = useState('pdf');
+const ReportGenerator: React.FC = () => {
+  const [reportTypes, setReportTypes] = useState<any[]>([]);
+  const [selectedType, setSelectedType] = useState<string>('');
+  const [format, setFormat] = useState<string>('pdf');
   const [dateDebut, setDateDebut] = useState<Date | null>(null);
   const [dateFin, setDateFin] = useState<Date | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [loading, setLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string>('');
+  const [success, setSuccess] = useState<string>('');
 
   useEffect(() => {
     loadReportTypes();
@@ -50,7 +35,7 @@ const ReportGenerator = () => {
     try {
       const types = await reportService.getReportTypes();
       setReportTypes(types);
-    } catch (error) {
+    } catch (err) {
       setError('Erreur lors du chargement des types de rapports');
     }
   };
@@ -67,8 +52,8 @@ const ReportGenerator = () => {
 
     try {
       const response = await reportService.generateReport({
-        type: selectedType,
-        format,
+        type: selectedType as "entreprises" | "kpis" | "performance",
+        format: format as "pdf" | "xlsx",
         dateDebut: dateDebut?.toISOString(),
         dateFin: dateFin?.toISOString(),
       });
@@ -84,7 +69,7 @@ const ReportGenerator = () => {
       window.URL.revokeObjectURL(url);
 
       setSuccess('Rapport généré avec succès');
-    } catch (error) {
+    } catch (err) {
       setError('Erreur lors de la génération du rapport');
     } finally {
       setLoading(false);
@@ -101,39 +86,39 @@ const ReportGenerator = () => {
         {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
         {success && <Alert severity="success" sx={{ mb: 2 }}>{success}</Alert>}
 
-        <Grid container spacing={3}>
-          <Grid item xs={12} md={6}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 3 }}>
+          <Box>
             <FormControl fullWidth>
               <InputLabel>Type de Rapport</InputLabel>
               <Select
                 value={selectedType}
-                onChange={(e) => setSelectedType(e.target.value)}
+                onChange={(e) => setSelectedType(e.target.value as string)}
                 label="Type de Rapport"
               >
-                {reportTypes.map((type) => (
+                {reportTypes.map((type: any) => (
                   <MenuItem key={type.id} value={type.id}>
                     {type.name}
                   </MenuItem>
                 ))}
               </Select>
             </FormControl>
-          </Grid>
+          </Box>
 
-          <Grid item xs={12} md={6}>
+          <Box>
             <FormControl fullWidth>
               <InputLabel>Format</InputLabel>
               <Select
                 value={format}
-                onChange={(e) => setFormat(e.target.value)}
+                onChange={(e) => setFormat(e.target.value as string)}
                 label="Format"
               >
                 <MenuItem value="pdf">PDF</MenuItem>
                 <MenuItem value="xlsx">Excel</MenuItem>
               </Select>
             </FormControl>
-          </Grid>
+          </Box>
 
-          <Grid item xs={12} md={6}>
+          <Box>
             <LocalizationProvider dateAdapter={AdapterDateFns} adapterLocale={fr}>
               <DatePicker
                 label="Date de début"
@@ -146,9 +131,9 @@ const ReportGenerator = () => {
                 }}
               />
             </LocalizationProvider>
-          </Grid>
+          </Box>
 
-          <Grid item xs={12} md={6}>
+          <Box>
             <LocalizationProvider dateAdapter={AdapterDateFns} adapterLocale={fr}>
               <DatePicker
                 label="Date de fin"
@@ -161,8 +146,21 @@ const ReportGenerator = () => {
                 }}
               />
             </LocalizationProvider>
-          </Grid>
-        </Grid>
+          </Box>
+        </Box>
 
         <Box sx={{ mt: 3, display: 'flex', justifyContent: 'flex-end' }}>
           <Button
+            variant="contained"
+            onClick={handleGenerateReport}
+            disabled={loading}
+          >
+            {loading ? 'Génération...' : 'Générer le rapport'}
+          </Button>
+        </Box>
+      </CardContent>
+    </Card>
+  );
+};
+
+export default ReportGenerator;

@@ -21,6 +21,7 @@ export interface AuthState {
 export interface LoginCredentials {
   email: string;
   password: string;
+  typeCompte?: 'admin' | 'entreprise';
 }
 
 export interface RegisterCredentials extends LoginCredentials {

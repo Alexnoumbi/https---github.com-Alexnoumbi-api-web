@@ -1,13 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   Box,
-  Paper,
   Typography,
-  Grid,
-  Card,
-  CardContent,
-  Chip,
-  IconButton,
   Dialog,
   DialogTitle,
   DialogContent,
@@ -15,136 +9,161 @@ import {
   Button
 } from '@mui/material';
 import DescriptionIcon from '@mui/icons-material/Description';
-import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
+// @ts-ignore
+import { Calendar, momentLocalizer } from 'react-big-calendar';
+import moment from 'moment';
+import 'moment/locale/fr';
+import 'react-big-calendar/lib/css/react-big-calendar.css';
 
 interface Visit {
-  id: string;
+  _id: string;
+  type: string;
+  status: 'PLANNED' | 'COMPLETED' | 'CANCELLED' | 'SCHEDULED';
   scheduledAt: string;
-  status: 'PLANNED' | 'COMPLETED' | 'CANCELLED';
   report?: {
     content: string;
-    attachments: Array<{ name: string; url: string }>;
+    files: { name: string; url: string; }[];
+    submittedAt: string;
+    submittedBy: string;
+    outcome: 'COMPLIANT' | 'NON_COMPLIANT' | 'NEEDS_FOLLOW_UP';
   };
 }
+
+moment.locale('fr');
+const localizer = momentLocalizer(moment);
 
 const statusColors = {
   PLANNED: 'info',
   COMPLETED: 'success',
-  CANCELLED: 'error'
+  CANCELLED: 'error',
+  SCHEDULED: 'info'
 };
 
 const statusLabels = {
   PLANNED: 'Planifiée',
   COMPLETED: 'Terminée',
-  CANCELLED: 'Annulée'
+  CANCELLED: 'Annulée',
+  SCHEDULED: 'Planifiée'
 };
 
 const VisitsCalendar: React.FC = () => {
   const [visits, setVisits] = useState<Visit[]>([]);
   const [selectedVisit, setSelectedVisit] = useState<Visit | null>(null);
-  const [reportDialogOpen, setReportDialogOpen] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
 
   useEffect(() => {
-    // TODO: Fetch visits from API
-    const fetchVisits = async () => {
-      // Implementation pending
+    // Load visits
+    const loadVisits = async () => {
+      try {
+        const response = await fetch('/api/visits');
+        const data = await response.json();
+        setVisits(data);
+      } catch (error) {
+        console.error('Error loading visits:', error);
+      }
     };
-    fetchVisits();
+    loadVisits();
   }, []);
 
   const handleViewReport = (visit: Visit) => {
     setSelectedVisit(visit);
-    setReportDialogOpen(true);
+    setDialogOpen(true);
+  };
+
+  const events = visits.map(visit => ({
+    id: visit._id,
+    title: `${getStatusLabel(visit.status)} - Visite ${visit.type.toLowerCase()}`,
+    start: new Date(visit.scheduledAt),
+    end: moment(visit.scheduledAt).add(2, 'hours').toDate(),
+    visit: visit,
+    status: visit.status
+  }));
+
+  const eventStyleGetter = (event: any) => {
+    const style = {
+      backgroundColor: `var(--mui-palette-${statusColors[event.status as keyof typeof statusColors]}-main)`,
+      borderRadius: '4px',
+      opacity: 0.8,
+      color: 'white',
+      border: 'none',
+      display: 'block'
+    };
+    return { style };
+  };
+
+  const getStatusLabel = (status: keyof typeof statusLabels) => {
+    return statusLabels[status];
   };
 
   return (
-    <Box sx={{ p: 3 }}>
-      <Paper sx={{ p: 3 }}>
-        <Typography variant="h5" gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <CalendarTodayIcon />
-          Calendrier des Visites
-        </Typography>
+    <Box sx={{ height: 600 }}>
+      <Calendar
+        localizer={localizer}
+        events={events}
+        startAccessor="start"
+        endAccessor="end"
+        style={{ height: '100%' }}
+        eventPropGetter={eventStyleGetter}
+        onSelectEvent={(event: any) => {
+          handleViewReport(event.visit);
+        }}
+        views={['month', 'week', 'day']}
+        defaultView={'month'}
+        messages={{
+          next: 'Suivant',
+          previous: 'Précédent',
+          today: 'Aujourd\'hui',
+          month: 'Mois',
+          week: 'Semaine',
+          day: 'Jour',
+          noEventsInRange: 'Aucune visite dans cette période'
+        }}
+      />
 
-        <Grid container spacing={3} sx={{ mt: 2 }}>
-          {visits.map((visit) => (
-            <Grid item xs={12} md={6} key={visit.id}>
-              <Card>
-                <CardContent>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Typography variant="h6">
-                      {format(new Date(visit.scheduledAt), 'PPP', { locale: fr })}
-                    </Typography>
-                    <Chip
-                      label={statusLabels[visit.status]}
-                      color={statusColors[visit.status] as any}
-                      size="small"
-                    />
-                  </Box>
-
-                  {visit.report && (
-                    <Box sx={{ mt: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <IconButton
-                        color="primary"
-                        onClick={() => handleViewReport(visit)}
-                      >
-                        <DescriptionIcon />
-                      </IconButton>
-                      <Typography variant="body2">
-                        Rapport disponible
-                      </Typography>
-                    </Box>
-                  )}
-                </CardContent>
-              </Card>
-            </Grid>
-          ))}
-        </Grid>
-
-        <Dialog
-          open={reportDialogOpen}
-          onClose={() => setReportDialogOpen(false)}
-          maxWidth="md"
-          fullWidth
-        >
-          <DialogTitle>
-            Rapport de visite - {selectedVisit && format(new Date(selectedVisit.scheduledAt), 'PPP', { locale: fr })}
-          </DialogTitle>
-          <DialogContent dividers>
-            {selectedVisit?.report && (
-              <>
-                <Typography variant="body1" paragraph>
-                  {selectedVisit.report.content}
-                </Typography>
-                {selectedVisit.report.attachments.length > 0 && (
-                  <Box sx={{ mt: 2 }}>
-                    <Typography variant="subtitle1" gutterBottom>
-                      Pièces jointes:
-                    </Typography>
-                    {selectedVisit.report.attachments.map((attachment, index) => (
-                      <Button
-                        key={index}
-                        startIcon={<DescriptionIcon />}
-                        href={attachment.url}
-                        target="_blank"
-                        sx={{ mr: 1, mb: 1 }}
-                      >
-                        {attachment.name}
-                      </Button>
-                    ))}
-                  </Box>
-                )}
-              </>
-            )}
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={() => setReportDialogOpen(false)}>
-              Fermer
-            </Button>
-          </DialogActions>
-        </Dialog>
-      </Paper>
+      <Dialog
+        open={dialogOpen}
+        onClose={() => setDialogOpen(false)}
+        maxWidth="md"
+        fullWidth
+      >
+        <DialogTitle>
+          Rapport de visite - {selectedVisit && format(new Date(selectedVisit.scheduledAt), 'PPP', { locale: fr })}
+        </DialogTitle>
+        <DialogContent dividers>
+          {selectedVisit?.report && (
+            <>
+              <Typography variant="body1" paragraph>
+                {selectedVisit.report.content}
+              </Typography>
+              {selectedVisit.report.files.length > 0 && (
+                <Box sx={{ mt: 2 }}>
+                  <Typography variant="subtitle1" gutterBottom>
+                    Pièces jointes:
+                  </Typography>
+                  {selectedVisit.report.files.map((file: any, index: number) => (
+                    <Button
+                      key={index}
+                      startIcon={<DescriptionIcon />}
+                      href={file.url}
+                      target="_blank"
+                      sx={{ mr: 1, mb: 1 }}
+                    >
+                      {file.name}
+                    </Button>
+                  ))}
+                </Box>
+              )}
+            </>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDialogOpen(false)}>
+            Fermer
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 };

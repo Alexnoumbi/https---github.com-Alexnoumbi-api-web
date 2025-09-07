@@ -1,100 +1,167 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Box,
-  Paper,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  TablePagination,
   Typography,
+  CircularProgress,
+  Alert,
+  TextField,
+  InputAdornment,
   Chip
 } from '@mui/material';
+import {
+  Search,
+  FilterList,
+  Security,
+  Person,
+  Business,
+  Assessment
+} from '@mui/icons-material';
+import { getAuditLogs, AuditLog } from '../../services/adminService';
+import ArgonTable from '../../components/Argon/ArgonTable';
+import ArgonCard from '../../components/Argon/ArgonCard';
 
-interface AuditLog {
-  id: string;
-  timestamp: string;
-  userId: string;
-  userName: string;
-  action: string;
-  entityType: string;
-  entityId: string;
-  changes: string;
-}
-
-const AdminAuditTrail = () => {
+const AdminAuditTrail: React.FC = () => {
   const [logs, setLogs] = useState<AuditLog[]>([]);
-  const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(10);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
-    fetchAuditLogs();
-  }, [page, rowsPerPage]);
+    fetchLogs();
+  }, []);
 
-  const fetchAuditLogs = async () => {
+  const fetchLogs = async () => {
     try {
-      const response = await fetch(`/api/admin/audit-logs?page=${page}&limit=${rowsPerPage}`);
-      const data = await response.json();
-      setLogs(data.logs);
-    } catch (error) {
-      console.error('Error fetching audit logs:', error);
+      setLoading(true);
+      const data = await getAuditLogs();
+      setLogs(data);
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Erreur lors du chargement des logs d\'audit');
+    } finally {
+      setLoading(false);
     }
   };
 
+  const filteredLogs = logs.filter(log =>
+    log.action.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    log.user.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    log.resource.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  const columns = [
+    { id: 'timestamp', label: 'Date/Heure', minWidth: 150 },
+    { id: 'user', label: 'Utilisateur', minWidth: 150 },
+    { id: 'action', label: 'Action', minWidth: 200 },
+    { id: 'resource', label: 'Ressource', minWidth: 150 },
+    { id: 'ipAddress', label: 'Adresse IP', minWidth: 120 },
+    { id: 'status', label: 'Statut', minWidth: 100 },
+  ];
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'success': return 'success';
+      case 'error': return 'error';
+      case 'warning': return 'warning';
+      default: return 'default';
+    }
+  };
+
+  const tableData = filteredLogs.map(log => ({
+    ...log,
+    timestamp: new Date(log.timestamp).toLocaleString('fr-FR'),
+  }));
+
+  // Statistiques des logs
+  const auditStats = [
+    {
+      title: 'Total Logs',
+      value: logs.length,
+      icon: <Assessment />,
+      color: 'primary' as const,
+      change: '+12'
+    },
+    {
+      title: 'Actions Réussies',
+      value: logs.filter(l => l.status === 'success').length,
+      icon: <Security />,
+      color: 'success' as const,
+      change: '+8'
+    },
+    {
+      title: 'Erreurs',
+      value: logs.filter(l => l.status === 'error').length,
+      icon: <Person />,
+      color: 'error' as const,
+      change: '-2'
+    },
+    {
+      title: 'Utilisateurs Actifs',
+      value: new Set(logs.map(l => l.user)).size,
+      icon: <Business />,
+      color: 'info' as const,
+      change: '+1'
+    }
+  ];
+
   return (
-    <Box p={3}>
-      <Typography variant="h4" gutterBottom>
-        Journal des Modifications
+    <Box>
+      <Typography variant="h4" component="h1" gutterBottom sx={{ fontWeight: 600, mb: 4 }}>
+        Piste d'Audit
       </Typography>
 
-      <TableContainer component={Paper}>
-        <Table>
-          <TableHead>
-            <TableRow>
-              <TableCell>Date/Heure</TableCell>
-              <TableCell>Utilisateur</TableCell>
-              <TableCell>Action</TableCell>
-              <TableCell>Type d'Entité</TableCell>
-              <TableCell>ID Entité</TableCell>
-              <TableCell>Modifications</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {logs.map((log) => (
-              <TableRow key={log.id}>
-                <TableCell>{new Date(log.timestamp).toLocaleString()}</TableCell>
-                <TableCell>{log.userName}</TableCell>
-                <TableCell>
-                  <Chip
-                    label={log.action}
-                    color={
-                      log.action === 'CREATE' ? 'success' :
-                      log.action === 'UPDATE' ? 'info' :
-                      log.action === 'DELETE' ? 'error' : 'default'
-                    }
-                  />
-                </TableCell>
-                <TableCell>{log.entityType}</TableCell>
-                <TableCell>{log.entityId}</TableCell>
-                <TableCell>{log.changes}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-        <TablePagination
-          component="div"
-          count={-1}
-          rowsPerPage={rowsPerPage}
-          page={page}
-          onPageChange={(_, newPage) => setPage(newPage)}
-          onRowsPerPageChange={(event) => {
-            setRowsPerPage(parseInt(event.target.value, 10));
-            setPage(0);
+      {/* Statistiques */}
+      <Box sx={{ 
+        display: 'grid', 
+        gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' }, 
+        gap: 3, 
+        mb: 4 
+      }}>
+        {auditStats.map((stat, index) => (
+          <ArgonCard
+            key={index}
+            title={stat.title}
+            value={stat.value}
+            icon={stat.icon}
+            color={stat.color}
+            change={stat.change}
+          />
+        ))}
+      </Box>
+
+      {/* Barre de recherche */}
+      <Box sx={{ mb: 3 }}>
+        <TextField
+          fullWidth
+          placeholder="Rechercher dans les logs d'audit..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          InputProps={{
+            startAdornment: (
+              <InputAdornment position="start">
+                <Search />
+              </InputAdornment>
+            ),
+            endAdornment: (
+              <InputAdornment position="end">
+                <FilterList />
+              </InputAdornment>
+            ),
+          }}
+          sx={{
+            '& .MuiOutlinedInput-root': {
+              borderRadius: 12,
+            },
           }}
         />
-      </TableContainer>
+      </Box>
+
+      {/* Tableau des logs */}
+      <ArgonTable
+        title="Logs d'Audit"
+        columns={columns}
+        data={tableData}
+        loading={loading}
+      />
     </Box>
   );
 };

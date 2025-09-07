@@ -1,36 +1,36 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../hooks/useAuth';
-import { getStoredToken, getCurrentUser, setAuthToken } from '../services/authService';
+import { CircularProgress, Box } from '@mui/material';
 
 interface AuthInitializerProps {
   children: React.ReactNode;
 }
 
 const AuthInitializer: React.FC<AuthInitializerProps> = ({ children }) => {
-  const [isInitialized, setIsInitialized] = useState(false);
   const { setUser } = useAuth();
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const initializeAuth = async () => {
-      try {
-        const token = getStoredToken();
-        if (token) {
-          setAuthToken(token);
-          const user = await getCurrentUser();
-          setUser(user);
-        }
-      } catch (error) {
-        console.error('Auth initialization failed:', error);
-      } finally {
-        setIsInitialized(true);
-      }
+    // Créer un utilisateur par défaut sans authentification
+    const defaultUser = {
+      _id: '1',
+      nom: 'Admin',
+      prenom: 'Utilisateur',
+      email: 'admin@demo.com',
+      typeCompte: 'admin',
+      role: 'admin'
     };
-
-    initializeAuth();
+    
+    setUser(defaultUser);
+    setIsLoading(false);
   }, [setUser]);
 
-  if (!isInitialized) {
-    return null; // or a loading spinner
+  if (isLoading) {
+    return (
+      <Box display="flex" justifyContent="center" alignItems="center" minHeight="100vh">
+        <CircularProgress />
+      </Box>
+    );
   }
 
   return <>{children}</>;

@@ -1,37 +1,16 @@
-import { useState, useEffect } from 'react';
-import { AuthResponse } from '../services/authService';
+import { useSelector, useDispatch } from 'react-redux';
+import { RootState } from '../store/store';
+import { setUser, logout, clearError } from '../store/slices/authSlice';
 
 export const useAuth = () => {
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
-  const [user, setUser] = useState<AuthResponse['user'] | null>(null);
-
-  useEffect(() => {
-    const token = localStorage.getItem('token');
-    const userData = localStorage.getItem('user');
-    if (token && userData) {
-      setIsAuthenticated(true);
-      setUser(JSON.parse(userData));
-    }
-  }, []);
-
-  const login = (response: AuthResponse) => {
-    localStorage.setItem('token', response.token);
-    localStorage.setItem('user', JSON.stringify(response.user));
-    setIsAuthenticated(true);
-    setUser(response.user);
-  };
-
-  const logout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    setIsAuthenticated(false);
-    setUser(null);
-  };
+  const auth = useSelector((state: RootState) => state.auth);
+  const dispatch = useDispatch();
 
   return {
-    isAuthenticated,
-    user,
-    login,
-    logout,
+    ...auth,
+    isAuthenticated: true, // Toujours authentifié
+    setUser: (user: any) => dispatch(setUser(user)),
+    logout: () => dispatch(logout()),
+    clearError: () => dispatch(clearError()),
   };
 };

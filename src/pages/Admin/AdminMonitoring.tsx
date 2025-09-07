@@ -1,117 +1,233 @@
 import React, { useEffect, useState } from 'react';
 import {
   Box,
-  Container,
-  Grid,
-  Paper,
   Typography,
-  CircularProgress,
+  Grid,
+  Alert,
+  CircularProgress
 } from '@mui/material';
-import SystemStats from '../../components/Admin/Monitoring/SystemStats';
-import UsageStats from '../../components/Admin/Monitoring/UsageStats';
-import SecurityAlerts from '../../components/Admin/Monitoring/SecurityAlerts';
-import StorageStatus from '../../components/Admin/Monitoring/StorageStatus';
-import monitoringService, {
-  SystemStats as SystemStatsType,
-  StorageStats,
-  SecurityAlert,
-  BackupStatus,
-} from '../../services/monitoringService';
+import {
+  Memory,
+  Storage,
+  Speed,
+  Security,
+  Warning,
+  CheckCircle,
+  Error
+} from '@mui/icons-material';
+import { getSystemStats, SystemStats } from '../../services/monitoringService';
+import ArgonCard from '../../components/Argon/ArgonCard';
+import ArgonChart from '../../components/Argon/ArgonChart';
+import ArgonMetrics from '../../components/Argon/ArgonMetrics';
 
-const AdminMonitoring = () => {
-  const [systemStats, setSystemStats] = useState<SystemStatsType | null>(null);
-  const [storageStats, setStorageStats] = useState<StorageStats | null>(null);
-  const [securityAlerts, setSecurityAlerts] = useState<SecurityAlert[]>([]);
-  const [backupStatus, setBackupStatus] = useState<BackupStatus | null>(null);
+const AdminMonitoring: React.FC = () => {
+  const [stats, setStats] = useState<SystemStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const fetchData = async () => {
+    const fetchStats = async () => {
       try {
         setLoading(true);
-        const [stats, storage, alerts, backups] = await Promise.all([
-          monitoringService.getSystemStats(),
-          monitoringService.getStorageStats(),
-          monitoringService.getSecurityAlerts(),
-          monitoringService.getBackupStatus(),
-        ]);
-
-        setSystemStats(stats);
-        setStorageStats(storage);
-        setSecurityAlerts(alerts);
-        setBackupStatus(backups);
-      } catch (err) {
-        setError("Erreur lors de la récupération des données de monitoring");
-        console.error(err);
+        const data = await getSystemStats();
+        setStats(data);
+      } catch (err: any) {
+        setError(err.response?.data?.message || 'Erreur lors du chargement des statistiques système');
       } finally {
         setLoading(false);
       }
     };
 
-    fetchData();
-    // Rafraîchir les données toutes les 30 secondes
-    const interval = setInterval(fetchData, 30000);
+    fetchStats();
+    const interval = setInterval(fetchStats, 30000); // Actualisation toutes les 30 secondes
+
     return () => clearInterval(interval);
   }, []);
 
-  if (loading) {
-    return (
-      <Box display="flex" justifyContent="center" alignItems="center" minHeight="400px">
-        <CircularProgress />
-      </Box>
-    );
-  }
-
   if (error) {
     return (
-      <Box p={3}>
-        <Typography color="error">{error}</Typography>
+      <Box>
+        <Typography variant="h4" component="h1" gutterBottom sx={{ fontWeight: 600, mb: 3 }}>
+          Monitoring Système
+        </Typography>
+        <Alert severity="error">{error}</Alert>
       </Box>
     );
   }
 
+  // Données de démonstration pour les métriques
+  const performanceMetrics = [
+    {
+      label: 'CPU Usage',
+      value: stats?.cpuUsage || 45,
+      target: 80,
+      unit: '%',
+      color: 'primary' as const,
+      trend: 'up' as const,
+      trendValue: 5
+    },
+    {
+      label: 'Memory Usage',
+      value: stats?.memoryUsage || 62,
+      target: 85,
+      unit: '%',
+      color: 'warning' as const,
+      trend: 'stable' as const,
+      trendValue: 0
+    },
+    {
+      label: 'Disk Usage',
+      value: stats?.diskUsage || 38,
+      target: 90,
+      unit: '%',
+      color: 'success' as const,
+      trend: 'down' as const,
+      trendValue: -2
+    },
+    {
+      label: 'Network I/O',
+      value: stats?.networkIO || 25,
+      target: 70,
+      unit: 'MB/s',
+      color: 'info' as const,
+      trend: 'up' as const,
+      trendValue: 8
+    }
+  ];
+
+  const getStatusColor = (value: number, threshold: number) => {
+    if (value >= threshold) return 'error';
+    if (value >= threshold * 0.8) return 'warning';
+    return 'success';
+  };
+
+  const getStatusIcon = (value: number, threshold: number) => {
+    if (value >= threshold) return <Error />;
+    if (value >= threshold * 0.8) return <Warning />;
+    return <CheckCircle />;
+  };
+
   return (
-    <Container maxWidth="lg">
-      <Box py={4}>
-        <Typography variant="h4" gutterBottom>
-          Monitoring du Système
-        </Typography>
+    <Box>
+      <Typography variant="h4" component="h1" gutterBottom sx={{ fontWeight: 600, mb: 4 }}>
+        Monitoring Système
+      </Typography>
 
-        <Grid container spacing={3}>
-          {/* Statistiques système */}
-          <Grid item xs={12} md={6}>
-            <Paper sx={{ p: 2, height: '100%' }}>
-              <SystemStats stats={systemStats} />
-            </Paper>
-          </Grid>
-
-          {/* Statistiques d'utilisation */}
-          <Grid item xs={12} md={6}>
-            <Paper sx={{ p: 2, height: '100%' }}>
-              <UsageStats stats={systemStats?.usage} />
-            </Paper>
-          </Grid>
-
-          {/* Alertes de sécurité */}
-          <Grid item xs={12} md={6}>
-            <Paper sx={{ p: 2, height: '100%' }}>
-              <SecurityAlerts alerts={securityAlerts} />
-            </Paper>
-          </Grid>
-
-          {/* État du stockage et des sauvegardes */}
-          <Grid item xs={12} md={6}>
-            <Paper sx={{ p: 2, height: '100%' }}>
-              <StorageStatus
-                storageStats={storageStats}
-                backupStatus={backupStatus}
-              />
-            </Paper>
-          </Grid>
-        </Grid>
+      {/* Cartes de statut système */}
+      <Box sx={{ 
+        display: 'grid', 
+        gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' }, 
+        gap: 3, 
+        mb: 4 
+      }}>
+        <ArgonCard
+          title="CPU"
+          value={`${stats?.cpuUsage || 0}%`}
+          icon={getStatusIcon(stats?.cpuUsage || 0, 80)}
+          color={getStatusColor(stats?.cpuUsage || 0, 80)}
+          change={stats?.cpuTrend || '+2%'}
+          loading={loading}
+          gradient={Boolean(stats?.cpuUsage && stats.cpuUsage > 80)}
+        />
+        <ArgonCard
+          title="Mémoire"
+          value={`${stats?.memoryUsage || 0}%`}
+          icon={getStatusIcon(stats?.memoryUsage || 0, 85)}
+          color={getStatusColor(stats?.memoryUsage || 0, 85)}
+          change={stats?.memoryTrend || '+1%'}
+          loading={loading}
+          gradient={Boolean(stats?.memoryUsage && stats.memoryUsage > 85)}
+        />
+        <ArgonCard
+          title="Stockage"
+          value={`${stats?.diskUsage || 0}%`}
+          icon={getStatusIcon(stats?.diskUsage || 0, 90)}
+          color={getStatusColor(stats?.diskUsage || 0, 90)}
+          change={stats?.diskTrend || '0%'}
+          loading={loading}
+          gradient={Boolean(stats?.diskUsage && stats.diskUsage > 90)}
+        />
+        <ArgonCard
+          title="Sécurité"
+          value={stats?.securityAlerts || 0}
+          icon={stats?.securityAlerts && stats.securityAlerts > 0 ? <Security /> : <CheckCircle />}
+          color={stats?.securityAlerts && stats.securityAlerts > 0 ? 'error' : 'success'}
+          change={stats?.securityTrend || '0'}
+          loading={loading}
+          gradient={Boolean(stats?.securityAlerts && stats.securityAlerts > 0)}
+        />
       </Box>
-    </Container>
+
+      {/* Métriques de performance */}
+      <ArgonMetrics
+        title="Métriques de Performance"
+        metrics={performanceMetrics}
+        showTrends={true}
+      />
+
+      {/* Graphiques de monitoring */}
+      <Box sx={{ 
+        display: 'grid', 
+        gridTemplateColumns: { xs: '1fr', md: 'repeat(2, 1fr)' }, 
+        gap: 3, 
+        mt: 4 
+      }}>
+        <ArgonChart
+          title="Utilisation CPU en Temps Réel"
+          icon={<Memory />}
+          height={300}
+        >
+            {loading ? (
+              <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}>
+                <CircularProgress />
+              </Box>
+            ) : (
+              <Box
+                sx={{
+                  height: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: 'rgba(0, 0, 0, 0.02)',
+                  borderRadius: 2,
+                  border: '2px dashed #e0e0e0',
+                }}
+              >
+                <Typography color="textSecondary" variant="h6">
+                  Graphique CPU
+                </Typography>
+              </Box>
+            )}
+          </ArgonChart>
+        <ArgonChart
+          title="Utilisation Mémoire"
+          icon={<Storage />}
+          height={300}
+        >
+            {loading ? (
+              <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}>
+                <CircularProgress />
+              </Box>
+            ) : (
+              <Box
+                sx={{
+                  height: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: 'rgba(0, 0, 0, 0.02)',
+                  borderRadius: 2,
+                  border: '2px dashed #e0e0e0',
+                }}
+              >
+                <Typography color="textSecondary" variant="h6">
+                  Graphique Mémoire
+                </Typography>
+              </Box>
+            )}
+          </ArgonChart>
+      </Box>
+    </Box>
   );
 };
 

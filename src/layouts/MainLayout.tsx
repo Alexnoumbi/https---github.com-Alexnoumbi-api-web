@@ -1,6 +1,4 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useDispatch, useSelector } from 'react-redux';
+import React from 'react';
 import {
   AppBar,
   Box,
@@ -9,21 +7,18 @@ import {
   IconButton,
   List,
   ListItem,
+  ListItemButton,
   ListItemIcon,
   ListItemText,
   Toolbar,
   Typography,
-  Divider,
 } from '@mui/material';
-import {
-  Menu as MenuIcon,
-  Dashboard,
-  Business,
-  Assessment,
-  Person,
-  ExitToApp,
-} from '@mui/icons-material';
-import { RootState } from '../store';
+import MenuIcon from '@mui/icons-material/Menu';
+import DashboardIcon from '@mui/icons-material/Dashboard';
+import PeopleIcon from '@mui/icons-material/People';
+import LogoutIcon from '@mui/icons-material/Logout';
+import { useNavigate } from 'react-router-dom';
+import { useDispatch } from 'react-redux';
 import { logout } from '../store/slices/authSlice';
 
 const drawerWidth = 240;
@@ -32,11 +27,15 @@ interface MainLayoutProps {
   children: React.ReactNode;
 }
 
+const menuItems = [
+  { text: 'Tableau de bord', path: '/dashboard', icon: <DashboardIcon /> },
+  { text: 'Utilisateurs', path: '/users', icon: <PeopleIcon /> },
+];
+
 const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = React.useState(false);
   const navigate = useNavigate();
   const dispatch = useDispatch();
-  const { user } = useSelector((state: RootState) => state.auth);
 
   const handleDrawerToggle = () => {
     setMobileOpen(!mobileOpen);
@@ -47,13 +46,6 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
     navigate('/login');
   };
 
-  const menuItems = [
-    { text: 'Tableau de bord', icon: <Dashboard />, path: '/dashboard' },
-    { text: 'Entreprises', icon: <Business />, path: '/entreprises' },
-    { text: 'KPIs', icon: <Assessment />, path: '/kpis' },
-    { text: 'Profil', icon: <Person />, path: '/profile' },
-  ];
-
   const drawer = (
     <div>
       <Toolbar>
@@ -61,22 +53,22 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
           Gestion App
         </Typography>
       </Toolbar>
-      <Divider />
       <List>
         {menuItems.map((item) => (
-          <ListItem
-            button
+          <ListItemButton
             key={item.text}
             onClick={() => navigate(item.path)}
           >
             <ListItemIcon>{item.icon}</ListItemIcon>
             <ListItemText primary={item.text} />
-          </ListItem>
+          </ListItemButton>
         ))}
-        <ListItem button onClick={handleLogout}>
-          <ListItemIcon><ExitToApp /></ListItemIcon>
+        <ListItemButton onClick={handleLogout}>
+          <ListItemIcon>
+            <LogoutIcon />
+          </ListItemIcon>
           <ListItemText primary="Déconnexion" />
-        </ListItem>
+        </ListItemButton>
       </List>
     </div>
   );
@@ -86,14 +78,12 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
       <CssBaseline />
       <AppBar
         position="fixed"
-        sx={{
-          width: { sm: `calc(100% - ${drawerWidth}px)` },
-          ml: { sm: `${drawerWidth}px` },
-        }}
+        sx={{ width: { sm: `calc(100% - ${drawerWidth}px)` }, ml: { sm: `${drawerWidth}px` } }}
       >
         <Toolbar>
           <IconButton
             color="inherit"
+            aria-label="open drawer"
             edge="start"
             onClick={handleDrawerToggle}
             sx={{ mr: 2, display: { sm: 'none' } }}
@@ -101,7 +91,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
             <MenuIcon />
           </IconButton>
           <Typography variant="h6" noWrap component="div">
-            {user?.nom} {user?.prenom}
+            Gestion App
           </Typography>
         </Toolbar>
       </AppBar>
@@ -113,15 +103,10 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
           variant="temporary"
           open={mobileOpen}
           onClose={handleDrawerToggle}
-          ModalProps={{
-            keepMounted: true,
-          }}
+          ModalProps={{ keepMounted: true }}
           sx={{
             display: { xs: 'block', sm: 'none' },
-            '& .MuiDrawer-paper': {
-              boxSizing: 'border-box',
-              width: drawerWidth,
-            },
+            '& .MuiDrawer-paper': { boxSizing: 'border-box', width: drawerWidth },
           }}
         >
           {drawer}
@@ -130,10 +115,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
           variant="permanent"
           sx={{
             display: { xs: 'none', sm: 'block' },
-            '& .MuiDrawer-paper': {
-              boxSizing: 'border-box',
-              width: drawerWidth,
-            },
+            '& .MuiDrawer-paper': { boxSizing: 'border-box', width: drawerWidth },
           }}
           open
         >
@@ -146,7 +128,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
           flexGrow: 1,
           p: 3,
           width: { sm: `calc(100% - ${drawerWidth}px)` },
-          mt: { xs: 7, sm: 8 },
+          mt: ['56px', '64px'],
         }}
       >
         {children}

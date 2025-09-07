@@ -11,6 +11,12 @@ export interface Document {
   validatedBy?: string;
 }
 
+export const getDocuments = async (companyId?: string): Promise<Document[]> => {
+  if (!companyId) return [];
+  const response = await api.get(`/documents/company/${companyId}`);
+  return response.data;
+};
+
 const documentService = {
   getCompanyDocuments: async (companyId: string): Promise<Document[]> => {
     const response = await api.get(`/documents/company/${companyId}`);
@@ -37,6 +43,16 @@ const documentService = {
     });
     return response.data;
   },
+
+  getDocumentTypes: async () => {
+    const response = await api.get('/documents/types');
+    return response.data;
+  },
+
+  deleteDocument: async (documentId: string) => {
+    const response = await api.delete(`/documents/${documentId}`);
+    return response.data;
+  }
 };
 
 export default documentService;

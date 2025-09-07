@@ -8,6 +8,7 @@ import {
   Select,
   MenuItem,
   Paper,
+  SelectChangeEvent,
 } from '@mui/material';
 import { useDispatch } from 'react-redux';
 import { createUser, updateUser } from '../../store/slices/userSlice';
@@ -23,9 +24,16 @@ interface UserFormProps {
   onClose?: () => void;
 }
 
+interface FormData {
+  name: string;
+  email: string;
+  role: string;
+  password: string;
+}
+
 const UserForm: React.FC<UserFormProps> = ({ user, onClose }) => {
   const dispatch = useDispatch<AppDispatch>();
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<FormData>({
     name: user?.name || '',
     email: user?.email || '',
     role: user?.role || 'user',
@@ -42,11 +50,18 @@ const UserForm: React.FC<UserFormProps> = ({ user, onClose }) => {
     if (onClose) onClose();
   };
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | { name?: string; value: unknown }>) => {
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setFormData(prev => ({
       ...prev,
-      [name as string]: value
+      [name]: value
+    }));
+  };
+
+  const handleSelectChange = (e: SelectChangeEvent) => {
+    setFormData(prev => ({
+      ...prev,
+      role: e.target.value
     }));
   };
 
@@ -58,7 +73,7 @@ const UserForm: React.FC<UserFormProps> = ({ user, onClose }) => {
           name="name"
           label="Nom"
           value={formData.name}
-          onChange={handleChange}
+          onChange={handleInputChange}
         />
         <TextField
           required
@@ -66,7 +81,7 @@ const UserForm: React.FC<UserFormProps> = ({ user, onClose }) => {
           label="Email"
           type="email"
           value={formData.email}
-          onChange={handleChange}
+          onChange={handleInputChange}
         />
         {!user?._id && (
           <TextField
@@ -75,7 +90,7 @@ const UserForm: React.FC<UserFormProps> = ({ user, onClose }) => {
             label="Mot de passe"
             type="password"
             value={formData.password}
-            onChange={handleChange}
+            onChange={handleInputChange}
           />
         )}
         <FormControl>
@@ -84,7 +99,7 @@ const UserForm: React.FC<UserFormProps> = ({ user, onClose }) => {
             name="role"
             value={formData.role}
             label="Rôle"
-            onChange={handleChange}
+            onChange={handleSelectChange}
           >
             <MenuItem value="user">Utilisateur</MenuItem>
             <MenuItem value="admin">Administrateur</MenuItem>

@@ -1,30 +1,61 @@
 import api from './api';
 
 export interface Visit {
-  id: string;
+  _id: string;
+  enterpriseId: string;
+  inspectorId?: string;
   scheduledAt: string;
-  status: 'PLANNED' | 'COMPLETED' | 'CANCELLED';
+  status: 'SCHEDULED' | 'COMPLETED' | 'CANCELLED';
+  type: 'REGULAR' | 'FOLLOW_UP' | 'EMERGENCY';
   report?: {
     content: string;
-    attachments: Array<{ name: string; url: string }>;
+    files: Array<{
+      name: string;
+      url: string;
+    }>;
+    submittedAt: string;
+    submittedBy: string;
+    outcome: 'COMPLIANT' | 'NON_COMPLIANT' | 'NEEDS_FOLLOW_UP';
   };
 }
 
+export interface VisitRequest {
+  enterpriseId: string;
+  scheduledAt: Date;
+  type: Visit['type'];
+  comment?: string;
+}
+
 const visitService = {
-  getCompanyVisits: async (companyId: string): Promise<Visit[]> => {
-    const response = await api.get(`/visits/company/${companyId}`);
+  getVisitsByEnterprise: async (enterpriseId: string): Promise<Visit[]> => {
+    const response = await api.get(`/visites/enterprise/${enterpriseId}`);
     return response.data;
   },
 
-  getVisitDetails: async (visitId: string): Promise<Visit> => {
-    const response = await api.get(`/visits/${visitId}`);
+  requestVisit: async (request: VisitRequest): Promise<Visit> => {
+    const response = await api.post('/visites/request', request);
     return response.data;
   },
 
-  downloadReport: async (visitId: string, attachmentId: string): Promise<Blob> => {
-    const response = await api.get(`/visits/${visitId}/attachments/${attachmentId}`, {
+  cancelVisit: async (visitId: string, reason: string): Promise<Visit> => {
+    const response = await api.put(`/visites/${visitId}/cancel`, { reason });
+    return response.data;
+  },
+
+  downloadVisitReport: async (visitId: string): Promise<Blob> => {
+    const response = await api.get(`/visites/${visitId}/report/download`, {
       responseType: 'blob'
     });
+    return response.data;
+  },
+
+  getUpcomingVisits: async (enterpriseId: string): Promise<Visit[]> => {
+    const response = await api.get(`/visites/enterprise/${enterpriseId}/upcoming`);
+    return response.data;
+  },
+
+  getPastVisits: async (enterpriseId: string): Promise<Visit[]> => {
+    const response = await api.get(`/visites/enterprise/${enterpriseId}/past`);
     return response.data;
   }
 };

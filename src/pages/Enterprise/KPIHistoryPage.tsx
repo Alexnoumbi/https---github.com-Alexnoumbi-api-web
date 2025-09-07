@@ -1,152 +1,340 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Box,
-  Paper,
   Typography,
-  Grid,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  Chip,
   CircularProgress,
-  Select,
-  MenuItem,
-  FormControl,
-  InputLabel
+  Alert,
+  Button,
+  Chip,
+  LinearProgress
 } from '@mui/material';
 import {
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-  ResponsiveContainer
-} from 'recharts';
-import { useAuth } from '../hooks/useAuth';
-import kpiService, { KPIHistory } from '../services/kpiService';
+  Assessment,
+  TrendingUp,
+  TrendingDown,
+  TrendingFlat,
+  Refresh,
+  Download,
+  FilterList,
+  CalendarToday
+} from '@mui/icons-material';
+import { getKPIHistory, KPIHistory } from '../../services/kpiService';
+import ArgonPageHeader from '../../components/Argon/ArgonPageHeader';
+import ArgonCard from '../../components/Argon/ArgonCard';
+import ArgonChartWidget from '../../components/Argon/ArgonChartWidget';
+import ArgonRealtimeWidget from '../../components/Argon/ArgonRealtimeWidget';
 
 const KPIHistoryPage: React.FC = () => {
-  const [loading, setLoading] = useState(true);
   const [kpiHistory, setKpiHistory] = useState<KPIHistory[]>([]);
-  const [selectedKPI, setSelectedKPI] = useState<string>('');
-  const { user } = useAuth();
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedPeriod, setSelectedPeriod] = useState('month');
 
   useEffect(() => {
-    const fetchKPIHistory = async () => {
-      if (user?.entrepriseId) {
-        try {
-          const data = await kpiService.getKPIHistory(user.entrepriseId);
-          setKpiHistory(data);
-          if (data.length > 0) {
-            setSelectedKPI(data[0].indicatorId);
-          }
-        } catch (error) {
-          console.error('Error fetching KPI history:', error);
-        } finally {
-          setLoading(false);
-        }
-      }
-    };
-
     fetchKPIHistory();
-  }, [user]);
+  }, [selectedPeriod]);
 
-  if (loading) {
+  const fetchKPIHistory = async () => {
+    try {
+      setLoading(true);
+      const data = await getKPIHistory(selectedPeriod);
+      setKpiHistory(data);
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Erreur lors du chargement de l\'historique des KPI');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const breadcrumbs = [
+    { label: 'Entreprise', href: '/enterprise' },
+    { label: 'Historique KPI' }
+  ];
+
+  const headerActions = [
+    {
+      label: 'Exporter',
+      icon: <Download />,
+      onClick: () => console.log('Exporter historique KPI'),
+      variant: 'outlined' as const,
+      color: 'primary' as const
+    },
+    {
+      label: 'Actualiser',
+      icon: <Refresh />,
+      onClick: fetchKPIHistory,
+      variant: 'contained' as const,
+      color: 'primary' as const
+    }
+  ];
+
+  // Données pour les graphiques
+  const performanceData = [
+    { label: 'Q1', value: 85, color: '#4caf50' },
+    { label: 'Q2', value: 92, color: '#2196f3' },
+    { label: 'Q3', value: 78, color: '#ff9800' },
+    { label: 'Q4', value: 95, color: '#9c27b0' }
+  ];
+
+  const categoryData = [
+    { label: 'Performance', value: 45, color: '#4caf50' },
+    { label: 'Qualité', value: 30, color: '#2196f3' },
+    { label: 'Efficacité', value: 15, color: '#ff9800' },
+    { label: 'Satisfaction', value: 10, color: '#9c27b0' }
+  ];
+
+  // Données temps réel pour démonstration
+  const realtimeData = [
+    { timestamp: Date.now() - 5000, value: 85, label: 'KPI Global' },
+    { timestamp: Date.now() - 4000, value: 87, label: 'KPI Global' },
+    { timestamp: Date.now() - 3000, value: 89, label: 'KPI Global' },
+    { timestamp: Date.now() - 2000, value: 91, label: 'KPI Global' },
+    { timestamp: Date.now() - 1000, value: 88, label: 'KPI Global' },
+  ];
+
+  // Statistiques des KPI
+  const kpiStats = [
+    {
+      title: 'Score Moyen',
+      value: `${Math.round(kpiHistory.reduce((acc, kpi) => acc + kpi.value, 0) / kpiHistory.length) || 0}/100`,
+      icon: <Assessment />,
+      color: 'primary' as const,
+      change: '+5%'
+    },
+    {
+      title: 'KPI Améliorés',
+      value: kpiHistory.filter(kpi => kpi.trend === 'up').length,
+      icon: <TrendingUp />,
+      color: 'success' as const,
+      change: '+3'
+    },
+    {
+      title: 'KPI Stables',
+      value: kpiHistory.filter(kpi => kpi.trend === 'stable').length,
+      icon: <TrendingFlat />,
+      color: 'info' as const,
+      change: '+1'
+    },
+    {
+      title: 'KPI en Baisse',
+      value: kpiHistory.filter(kpi => kpi.trend === 'down').length,
+      icon: <TrendingDown />,
+      color: 'warning' as const,
+      change: '-2'
+    }
+  ];
+
+  const getTrendIcon = (trend: string) => {
+    switch (trend) {
+      case 'up': return <TrendingUp />;
+      case 'down': return <TrendingDown />;
+      case 'stable': return <TrendingFlat />;
+      default: return <TrendingFlat />;
+    }
+  };
+
+  const getTrendColor = (trend: string) => {
+    switch (trend) {
+      case 'up': return 'success';
+      case 'down': return 'error';
+      case 'stable': return 'info';
+      default: return 'default';
+    }
+  };
+
+  if (error) {
     return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', p: 3 }}>
-        <CircularProgress />
+      <Box>
+        <ArgonPageHeader
+          title="Historique des KPI"
+          subtitle="Suivi de l'évolution des indicateurs de performance"
+          breadcrumbs={breadcrumbs}
+          actions={headerActions}
+        />
+        <Alert severity="error">{error}</Alert>
       </Box>
     );
   }
 
-  const selectedKPIData = kpiHistory.find(k => k.indicatorId === selectedKPI);
-
   return (
-    <Box sx={{ p: 3 }}>
-      <Typography variant="h4" gutterBottom>
-        Historique des Indicateurs
-      </Typography>
+    <Box>
+      <ArgonPageHeader
+        title="Historique des KPI"
+        subtitle="Suivi de l'évolution des indicateurs de performance"
+        breadcrumbs={breadcrumbs}
+        actions={headerActions}
+        onRefresh={fetchKPIHistory}
+        loading={loading}
+      />
 
-      <Grid container spacing={3}>
-        <Grid item xs={12}>
-          <Paper sx={{ p: 3 }}>
-            <FormControl fullWidth sx={{ mb: 3 }}>
-              <InputLabel>Sélectionner un indicateur</InputLabel>
-              <Select
-                value={selectedKPI}
-                onChange={(e) => setSelectedKPI(e.target.value)}
-                label="Sélectionner un indicateur"
-              >
-                {kpiHistory.map((kpi) => (
-                  <MenuItem key={kpi.indicatorId} value={kpi.indicatorId}>
-                    {kpi.name}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
+      {/* Statistiques des KPI */}
+      <Box sx={{ 
+        display: 'grid', 
+        gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' }, 
+        gap: 3, 
+        mb: 4 
+      }}>
+        {kpiStats.map((stat, index) => (
+          <ArgonCard
+            key={index}
+            title={stat.title}
+            value={stat.value}
+            icon={stat.icon}
+            color={stat.color}
+            change={stat.change}
+            loading={loading}
+          />
+        ))}
+      </Box>
 
-            {selectedKPIData && (
-              <>
-                <Typography variant="h6" gutterBottom>
-                  {selectedKPIData.name}
-                </Typography>
+      {/* Widget temps réel */}
+      <Box sx={{ mb: 4 }}>
+        <ArgonRealtimeWidget
+          title="Évolution KPI en Temps Réel"
+          data={realtimeData}
+          color="#667eea"
+          unit="%"
+          threshold={{ warning: 80, critical: 95 }}
+        />
+      </Box>
 
-                <Box sx={{ height: 400, mb: 4 }}>
-                  <ResponsiveContainer>
-                    <LineChart data={selectedKPIData.history}>
-                      <CartesianGrid strokeDasharray="3 3" />
-                      <XAxis dataKey="date" />
-                      <YAxis />
-                      <Tooltip />
-                      <Legend />
-                      <Line
-                        type="monotone"
-                        dataKey="value"
-                        stroke="#8884d8"
-                        activeDot={{ r: 8 }}
-                      />
-                    </LineChart>
-                  </ResponsiveContainer>
+      {/* Graphiques de performance */}
+      <Box sx={{ 
+        display: 'grid', 
+        gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, 
+        gap: 3, 
+        mb: 4 
+      }}>
+        <ArgonChartWidget
+          title="Performance par Trimestre"
+          data={performanceData}
+          type="bar"
+          height={300}
+        />
+        
+        <ArgonChartWidget
+          title="Répartition par Catégorie"
+          data={categoryData}
+          type="pie"
+          height={300}
+        />
+      </Box>
+
+      {/* Détails des KPI */}
+      <Box sx={{ 
+        display: 'grid', 
+        gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, 
+        gap: 3 
+      }}>
+        <ArgonCard
+          title="KPI Récents"
+          value=""
+          icon={<CalendarToday />}
+          color="primary"
+        >
+          <Box sx={{ mt: 2 }}>
+            {loading ? (
+              <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
+                <CircularProgress />
+              </Box>
+            ) : kpiHistory.length > 0 ? (
+              kpiHistory.slice(0, 5).map((kpi, index) => (
+                <Box key={index} sx={{ mb: 3 }}>
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+                      {kpi.name}
+                    </Typography>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                      <Typography variant="h6" sx={{ fontWeight: 700 }}>
+                        {kpi.value}
+                      </Typography>
+                      <Typography variant="body2" color="text.secondary">
+                        {kpi.unit}
+                      </Typography>
+                    </Box>
+                  </Box>
+                  <LinearProgress
+                    variant="determinate"
+                    value={kpi.value}
+                    sx={{ 
+                      height: 8, 
+                      borderRadius: 4,
+                      mb: 1,
+                      '& .MuiLinearProgress-bar': {
+                        backgroundColor: getTrendColor(kpi.trend) === 'success' ? '#4caf50' :
+                                        getTrendColor(kpi.trend) === 'error' ? '#f44336' : '#2196f3'
+                      }
+                    }}
+                  />
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Typography variant="caption" color="text.secondary">
+                      {new Date(kpi.date).toLocaleDateString('fr-FR')}
+                    </Typography>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                      {getTrendIcon(kpi.trend)}
+                      <Typography variant="caption" color="text.secondary">
+                        {kpi.change || 0}%
+                      </Typography>
+                    </Box>
+                  </Box>
                 </Box>
-
-                <TableContainer>
-                  <Table>
-                    <TableHead>
-                      <TableRow>
-                        <TableCell>Date</TableCell>
-                        <TableCell>Valeur</TableCell>
-                        <TableCell>Statut</TableCell>
-                        <TableCell>Soumis par</TableCell>
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {selectedKPIData.history.map((entry, index) => (
-                        <TableRow key={index}>
-                          <TableCell>{new Date(entry.date).toLocaleDateString()}</TableCell>
-                          <TableCell>{entry.value}</TableCell>
-                          <TableCell>
-                            <Chip
-                              label={entry.status}
-                              color={entry.status === 'VALIDATED' ? 'success' : 'warning'}
-                              size="small"
-                            />
-                          </TableCell>
-                          <TableCell>{entry.submittedBy}</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </TableContainer>
-              </>
+              ))
+            ) : (
+              <Typography color="text.secondary">Aucun historique disponible</Typography>
             )}
-          </Paper>
-        </Grid>
-      </Grid>
+          </Box>
+        </ArgonCard>
+
+        <ArgonCard
+          title="Tendances"
+          value=""
+          icon={<TrendingUp />}
+          color="success"
+        >
+          <Box sx={{ mt: 2 }}>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+              <Typography variant="body2" color="text.secondary">
+                Améliorations
+              </Typography>
+              <Chip
+                label={kpiHistory.filter(kpi => kpi.trend === 'up').length}
+                size="small"
+                sx={{ backgroundColor: '#4caf50', color: '#ffffff' }}
+              />
+            </Box>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+              <Typography variant="body2" color="text.secondary">
+                Stables
+              </Typography>
+              <Chip
+                label={kpiHistory.filter(kpi => kpi.trend === 'stable').length}
+                size="small"
+                sx={{ backgroundColor: '#2196f3', color: '#ffffff' }}
+              />
+            </Box>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+              <Typography variant="body2" color="text.secondary">
+                En baisse
+              </Typography>
+              <Chip
+                label={kpiHistory.filter(kpi => kpi.trend === 'down').length}
+                size="small"
+                sx={{ backgroundColor: '#ff9800', color: '#ffffff' }}
+              />
+            </Box>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+              <Typography variant="body2" color="text.secondary">
+                Période
+              </Typography>
+              <Chip
+                label={selectedPeriod === 'month' ? 'Mensuel' : 'Annuel'}
+                size="small"
+                sx={{ backgroundColor: '#9c27b0', color: '#ffffff' }}
+              />
+            </Box>
+          </Box>
+        </ArgonCard>
+      </Box>
     </Box>
   );
 };

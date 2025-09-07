@@ -1,29 +1,106 @@
 import React from 'react';
-import { Box, Typography } from '@mui/material';
+import { Typography, Box, Tooltip, CircularProgress } from '@mui/material';
+import { styled } from '@mui/material/styles';
 
-interface Props {
-  status: 'green' | 'orange' | 'red' | 'unknown';
+interface ComplianceTrafficLightProps {
+  status: 'green' | 'yellow' | 'red';
+  details?: {
+    requiredDocuments: number;
+    submittedDocuments: number;
+    validDocuments: number;
+    lastUpdated: string;
+  };
 }
 
-const colorMap: Record<string, string> = {
-  green: '#2e7d32',
-  orange: '#ed6c02',
-  red: '#d32f2f',
-  unknown: '#9e9e9e'
-};
+const Light = styled(Box)<{ color: string }>(({ theme, color }) => ({
+  width: 60,
+  height: 60,
+  borderRadius: '50%',
+  backgroundColor: color,
+  opacity: 0.3,
+  transition: 'opacity 0.3s ease',
+  '&.active': {
+    opacity: 1,
+    boxShadow: `0 0 20px ${color}`
+  }
+}));
 
-const ComplianceTrafficLight: React.FC<Props> = ({ status }) => {
-  const color = colorMap[status] || colorMap.unknown;
+const StatusWrapper = styled(Box)(({ theme }) => ({
+  display: 'flex',
+  alignItems: 'center',
+  gap: theme.spacing(3)
+}));
+
+const ComplianceTrafficLight: React.FC<ComplianceTrafficLightProps> = ({ status, details }) => {
+  const getStatusConfig = () => {
+    switch (status) {
+      case 'green':
+        return {
+          color: '#4caf50',
+          label: 'Conforme'
+        };
+      case 'yellow':
+        return {
+          color: '#ff9800',
+          label: 'Partiellement Conforme'
+        };
+      case 'red':
+        return {
+          color: '#f44336',
+          label: 'Non Conforme'
+        };
+      default:
+        return {
+          color: '#9e9e9e',
+          label: 'Statut Inconnu'
+        };
+    }
+  };
+
+  const config = getStatusConfig();
+  const progress = details ? (details.validDocuments / details.requiredDocuments) * 100 : 0;
+
   return (
-    <Box>
-      <Typography variant="subtitle2" color="textSecondary">Statut de conformité</Typography>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mt: 1 }}>
-        <Box sx={{ width: 18, height: 18, bgcolor: color, borderRadius: '50%' }} />
-        <Typography variant="body1">{status === 'unknown' ? 'Inconnu' : status === 'green' ? 'Conforme' : status === 'orange' ? 'Attention' : 'Non conforme'}</Typography>
+    <StatusWrapper>
+      <Tooltip
+        title={
+          details ?
+          `Documents valides: ${details.validDocuments}/${details.requiredDocuments}
+           Dernière mise à jour: ${new Date(details.lastUpdated).toLocaleDateString('fr-FR')}` :
+          config.label
+        }
+      >
+        <Box sx={{ position: 'relative', display: 'inline-flex' }}>
+          <Light color={config.color} className="active" />
+          {details && (
+            <CircularProgress
+              variant="determinate"
+              value={progress}
+              sx={{
+                position: 'absolute',
+                left: -4,
+                top: -4,
+                width: '68px !important',
+                height: '68px !important',
+                color: config.color
+              }}
+            />
+          )}
+        </Box>
+      </Tooltip>
+
+      <Box>
+        <Typography variant="h6" component="div">
+          {config.label}
+        </Typography>
+        {details && (
+          <Typography variant="body2" color="text.secondary">
+            {details.validDocuments} sur {details.requiredDocuments} documents validés
+          </Typography>
+        )}
       </Box>
-    </Box>
+    </StatusWrapper>
   );
 };
 
 export default ComplianceTrafficLight;
-

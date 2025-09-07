@@ -2,7 +2,6 @@ import React from 'react';
 import {
   Box,
   Typography,
-  Grid,
   Paper,
 } from '@mui/material';
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from 'recharts';
@@ -37,8 +36,8 @@ const UsageStats: React.FC<UsageStatsProps> = ({ stats }) => {
         Statistiques d'Utilisation
       </Typography>
 
-      <Grid container spacing={3}>
-        <Grid item xs={12}>
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+        <Box>
           <ResponsiveContainer width="100%" height={250}>
             <PieChart>
               <Pie
@@ -58,36 +57,30 @@ const UsageStats: React.FC<UsageStatsProps> = ({ stats }) => {
               <Legend />
             </PieChart>
           </ResponsiveContainer>
-        </Grid>
+        </Box>
 
-        <Grid item xs={12}>
-          <Grid container spacing={2}>
-            <Grid item xs={6}>
-              <Paper sx={{ p: 2, textAlign: 'center' }}>
-                <PhoneAndroidIcon color="primary" sx={{ fontSize: 40 }} />
-                <Typography variant="h6">
-                  {stats.mobile}
-                </Typography>
-                <Typography variant="body2" color="textSecondary">
-                  Utilisateurs Mobile ({mobilePercentage}%)
-                </Typography>
-              </Paper>
-            </Grid>
+        <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2 }}>
+          <Paper sx={{ p: 2, textAlign: 'center' }}>
+            <PhoneAndroidIcon color="primary" sx={{ fontSize: 40 }} />
+            <Typography variant="h6">
+              {stats.mobile}
+            </Typography>
+            <Typography variant="body2" color="textSecondary">
+              Utilisateurs Mobile ({mobilePercentage}%)
+            </Typography>
+          </Paper>
 
-            <Grid item xs={6}>
-              <Paper sx={{ p: 2, textAlign: 'center' }}>
-                <ComputerIcon sx={{ fontSize: 40, color: COLORS[1] }} />
-                <Typography variant="h6">
-                  {stats.web}
-                </Typography>
-                <Typography variant="body2" color="textSecondary">
-                  Utilisateurs Web ({webPercentage}%)
-                </Typography>
-              </Paper>
-            </Grid>
-          </Grid>
-        </Grid>
-      </Grid>
+          <Paper sx={{ p: 2, textAlign: 'center' }}>
+            <ComputerIcon sx={{ fontSize: 40, color: COLORS[1] }} />
+            <Typography variant="h6">
+              {stats.web}
+            </Typography>
+            <Typography variant="body2" color="textSecondary">
+              Utilisateurs Web ({webPercentage}%)
+            </Typography>
+          </Paper>
+        </Box>
+      </Box>
     </Box>
   );
 };
